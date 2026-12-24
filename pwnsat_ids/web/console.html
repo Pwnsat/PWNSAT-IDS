@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PWNSAT-IDS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/pwnsat.css">
+<style>
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+  header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap;
+    padding: var(--sp-4); border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 15px; margin: 0 auto 0 0; letter-spacing: .06em;
+    text-transform: uppercase; font-weight: 600; }
+  .chip { font-family: var(--mono); font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--line-strong); color: var(--ink-soft); white-space: nowrap; }
+  .chip.detect { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+  .chip.block { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+  main { padding: var(--sp-4); max-width: 1200px; margin: 0 auto; }
+  .empty { color: var(--ink-soft); font-size: 13px; padding: var(--sp-5); text-align: center;
+    border: 1px dashed var(--line-strong); border-radius: var(--radius); }
+  .alert { border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--radius);
+    background: var(--panel); padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-3); }
+  .alert.high { border-left-color: var(--bad); }
+  .alert.medium { border-left-color: var(--warn); }
+  .alert.low, .alert.info { border-left-color: var(--info); }
+  .alert-top { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; }
+  .did { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+  .title { font-weight: 600; font-size: 14px; }
+  .sat { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); margin-left: auto; }
+  .summary { font-size: 13px; color: var(--ink); margin: 6px 0 8px; line-height: 1.55; }
+  .refs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ref { font-family: var(--mono); font-size: 10.5px; padding: 2px 7px; border-radius: 4px;
+    border: 1px solid var(--line-strong); color: var(--ink-soft); }
+  /* One accent per framework, so the three read apart at a glance. */
+  .ref.sparta { border-left: 3px solid var(--accent); }
+  .ref.attack-ics, .ref.attack-enterprise { border-left: 3px solid var(--info); }
+  .ref.space-shield { border-left: 3px solid var(--ok); }
+  /* The distinction the whole alert model exists to preserve. */
+  .ref.correlated { border-style: dashed; }
+  .ref.correlated::after { content: " · our analysis"; color: var(--ink-faint); }
+  .ref.mapped::after { content: " · from the matrix"; color: var(--ink-faint); }
+  details { margin-top: 8px; }
+  summary { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); cursor: pointer; }
+  pre { font-family: var(--mono); font-size: 11.5px; background: var(--panel-sunken);
+    border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px;
+    overflow-x: auto; color: var(--ink-soft); margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PWNSAT-IDS</h1>
+  <div class="chip" id="watching">watching --</div>
+  <div class="chip" id="ruleCount">-- rules</div>
+  <div class="chip detect" id="mode">--</div>
+  <a class="chip" id="matrixLink" href="/matrix">threat matrix &rarr;</a>
+</header>
+<main>
+  <div id="alerts"></div>
+  <div class="empty" id="empty">
+    No alerts. The detector is watching and nothing has tripped a rule yet &mdash;
+    which, on a quiet link, is the correct answer.
+  </div>
+</main>
+<script>
+  const SEVERITIES = ['info', 'low', 'medium', 'high'];
+  const FRAMEWORK_LABELS = {
+    'sparta': 'SPARTA',
+    'attack-ics': 'ATT&CK ICS',
+    'attack-enterprise': 'ATT&CK Ent',
+    'space-shield': 'Space Shield',
+  };
+
+  function render(alert) {
+    document.getElementById('empty').hidden = true;
+    const box = document.createElement('div');
+    box.className = 'alert ' + (SEVERITIES.includes(alert.severity) ? alert.severity : 'info');
+
+    const top = document.createElement('div');
+    top.className = 'alert-top';
+    const did = document.createElement('span'); did.className = 'did'; did.textContent = alert.detection_id;
+    const title = document.createElement('span'); title.className = 'title'; title.textContent = alert.title;
+    const sat = document.createElement('span'); sat.className = 'sat';
+    sat.textContent = alert.satellite + (alert.attack ? ' · attack ' + alert.attack : '')
+      + (alert.blocked ? ' · BLOCKED' : '');
+    top.append(did, title, sat);
+
+    const summary = document.createElement('div');
+    summary.className = 'summary';
+    summary.textContent = alert.summary;
+
+    const refs = document.createElement('div');
+    refs.className = 'refs';
+    (alert.references || []).forEach((r) => {
+      const tag = document.createElement('span');
+      tag.className = 'ref ' + r.framework + ' ' + r.kind;
+      const label = FRAMEWORK_LABELS[r.framework] || r.framework.toUpperCase();
+      tag.textContent = label + ' ' + r.id;
+      refs.appendChild(tag);
+    });
+
+    box.append(top, summary, refs);
+
+    if (alert.evidence && Object.keys(alert.evidence).length) {
+      const det = document.createElement('details');
+      const sum = document.createElement('summary');
+      sum.textContent = 'evidence';
+      const pre = document.createElement('pre');
+      pre.textContent = JSON.stringify(alert.evidence, null, 2);
+      det.append(sum, pre);
+      box.appendChild(det);
+    }
+
+    const list = document.getElementById('alerts');
+    list.prepend(box);
+    while (list.children.length > 200) list.removeChild(list.lastChild);
+  }
+
+  async function loadStatus() {
+    const res = await fetch('/api/status');
+    const data = await res.json();
+    document.getElementById('ruleCount').textContent = (data.rules || []).length + ' rules';
+    const mode = document.getElementById('mode');
+    mode.textContent = 'mode ' + data.mode;
+    mode.className = 'chip ' + (data.mode === 'block' ? 'block' : 'detect');
+    const boards = data.boards || [];
+    document.getElementById('watching').textContent =
+      boards.length ? 'watching ' + boards.join(', ') : 'watching nothing: no board found';
+  }
+
+  async function loadAlerts() {
+    const res = await fetch('/api/alerts');
+    const data = await res.json();
+    (data.alerts || []).slice().reverse().forEach(render);
+  }
+
+  function connect() {
+    const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+    ws.onmessage = (evt) => render(JSON.parse(evt.data));
+    ws.onclose = () => setTimeout(connect, 2000);
+  }
+
+  loadStatus();
+  loadAlerts();
+  connect();
+  setInterval(loadStatus, 5000);
+</script>
+</body>
+</html>

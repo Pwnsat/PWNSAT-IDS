@@ -1,0 +1,29 @@
+[project]
+name = "pwnsat-ids"
+version = "0.1.0"
+description = "In-line intrusion detection for the PWNSAT FlatSat and FlatSat-ISL spacecraft"
+requires-python = ">=3.10"
+license = "GPL-2.0-or-later"
+dependencies = [
+    "pyserial>=3.5",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
+
+[project.scripts]
+pwnsat-ids = "pwnsat_ids.__main__:main"
+
+[tool.setuptools.packages.find]
+# Declared, not auto-discovered: `captures/` holds recorded traffic for the
+# offline replay tests and is not a package.
+include = ["pwnsat_ids*"]
+
+[tool.setuptools.package-data]
+pwnsat_ids = ["web/*"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

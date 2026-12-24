@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PWNSAT-IDS // Threat matrix</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/pwnsat.css">
+<style>
+  body { margin: 0; }
+  header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap;
+    padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0 auto 0 0; letter-spacing: .06em; }
+  .chip { font-family: var(--mono); font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--line-strong); color: var(--ink-soft); text-decoration: none; }
+  main { padding: var(--sp-4); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-4); }
+  .col h2 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 var(--sp-3); }
+  .col h2 a { color: var(--ink); text-decoration: none; border-bottom: 1px solid transparent; }
+  .col h2 a:hover { border-bottom-color: var(--accent); }
+  .tech { border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--radius);
+    padding: 10px 12px; margin-bottom: 10px; }
+  .col.sparta .tech { border-left-color: var(--accent); }
+  .col.attack-ics .tech, .col.attack-enterprise .tech { border-left-color: var(--info); }
+  .col.space-shield .tech { border-left-color: var(--ok); }
+  .tid { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+  .kind { font-family: var(--mono); font-size: 10px; margin-left: 8px; color: var(--ink-faint); }
+  .kind.correlated::before { content: "our analysis"; }
+  .kind.mapped::before { content: "from the matrix"; }
+  .dets { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); margin-top: 6px; }
+  .empty { color: var(--ink-soft); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PWNSAT-IDS &mdash; Threat matrix</h1>
+  <a class="chip" href="/">&larr; back to console</a>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>No detections mapped yet.</div>
+</main>
+<script>
+  const FW = {
+    'sparta': { name: 'SPARTA', url: 'https://sparta.aerospace.org' },
+    'attack-ics': { name: 'MITRE ATT&CK ICS', url: 'https://attack.mitre.org/matrices/ics/' },
+    'attack-enterprise': { name: 'MITRE ATT&CK Enterprise', url: 'https://attack.mitre.org/matrices/enterprise/' },
+    'space-shield': { name: 'ESA Space Shield', url: 'https://spaceshield.esa.int' },
+  };
+  const ORDER = ['sparta', 'attack-ics', 'attack-enterprise', 'space-shield'];
+
+  async function load() {
+    const res = await fetch('/api/matrix');
+    if (!res.ok) { location.href = '/login'; return; }
+    const data = await res.json();
+    const grid = document.getElementById('grid');
+    const keys = ORDER.filter((k) => data[k] && data[k].length);
+    if (!keys.length) { document.getElementById('empty').hidden = false; return; }
+    keys.forEach((key) => {
+      const meta = FW[key] || { name: key, url: '#' };
+      const col = document.createElement('div');
+      col.className = 'col ' + key;
+      const h2 = document.createElement('h2');
+      h2.innerHTML = '<a href="' + meta.url + '" target="_blank" rel="noopener">' + meta.name + '</a>';
+      col.appendChild(h2);
+      data[key].forEach((t) => {
+        const card = document.createElement('div');
+        card.className = 'tech';
+        const tid = document.createElement('span'); tid.className = 'tid'; tid.textContent = t.id;
+        const kind = document.createElement('span'); kind.className = 'kind ' + t.kind;
+        const dets = document.createElement('div'); dets.className = 'dets';
+        dets.textContent = t.detections.join(', ');
+        card.append(tid, kind, dets);
+        col.appendChild(card);
+      });
+      grid.appendChild(col);
+    });
+  }
+  load();
+</script>
+</body>
+</html>

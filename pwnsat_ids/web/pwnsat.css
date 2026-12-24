@@ -1,0 +1,120 @@
+/* PWNSAT-C3 design tokens -- shared by every surface (dashboard, mission
+ * select, login, ops portal, IDS alert panel).
+ *
+ * The palette comes from the project logo, not from taste: near-black
+ * (#101010), near-white (#F0F0F0) and brass gold (#A08040) are the three
+ * colours that make up most of PWNSAt-logo.png. The purple cast the
+ * dashboard used until the Christmas Edition was never in the brand.
+ *
+ * TWO GROUPS OF TOKENS, AND THE RULE THAT SEPARATES THEM
+ *
+ *   Chrome tokens  (--bg, --panel, --line, --ink*, --accent*, --deco*)
+ *     describe the console's surface. Themes may redefine them freely.
+ *
+ *   Semantic tokens (--ok, --warn, --bad)
+ *     mean nominal / degraded / fault. In an operations console those three
+ *     colours carry information, so NO THEME MAY EVER REDEFINE THEM. A
+ *     Christmas skin that turns the console red is a skin that lies about
+ *     the state of a spacecraft.
+ *
+ * Every text colour below is checked against its background for WCAG AA
+ * (4.5:1); the worst pair in the base theme is --bad on --panel at 5.38:1.
+ */
+
+:root {
+  /* chrome: surfaces */
+  --bg: #0B0E12;
+  --panel: #141821;
+  --panel-raised: #1B2029;
+  --panel-sunken: #080A0E;
+  --line: #242B36;
+  --line-strong: #333C4A;
+
+  /* chrome: text */
+  --ink: #EDEFF2;        /* 15.42:1 on --panel */
+  --ink-soft: #8A94A3;   /*  5.79:1 on --panel */
+  --ink-faint: #5C6675;  /* decorative only: never carries meaning alone */
+
+  /* chrome: accent (brass, straight off the logo) */
+  --accent: #C9A44C;     /*  7.53:1 on --panel */
+  --accent-ink: #17120A; /*  7.89:1 on --accent */
+  --accent-dim: rgba(201, 164, 76, 0.12);
+  --info: #6BA8DC;       /*  6.99:1 on --panel -- data series, links, map tracks */
+
+  /* semantic: NEVER themed */
+  --ok: #4FBF8B;         /*  7.75:1 on --panel */
+  --warn: #E0A33E;       /*  8.02:1 on --panel */
+  --bad: #E8616E;        /*  5.38:1 on --panel */
+
+  /* semantic washes: a tinted surface behind a status message. Backgrounds,
+   * never text, so they carry no contrast requirement of their own -- the
+   * text on top keeps using --ink. */
+  --ok-dim: rgba(79, 191, 139, 0.10);
+  --warn-dim: rgba(224, 163, 62, 0.10);
+  --bad-dim: rgba(232, 97, 110, 0.14);
+
+  /* decoration: seasonal chrome with no meaning attached */
+  --deco-1: transparent;
+  --deco-2: transparent;
+  --deco-stripe: none;
+  --sky: #FFFFFF;        /* starfield / snowfall particle colour */
+
+  /* type */
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* rhythm */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 24px 70px rgba(0, 0, 0, 0.65);
+  --overlay: rgba(6, 8, 11, 0.78);
+}
+
+/* Per-platform accent. The mission-select screen is not a skin: picking
+ * PWNCUBE really does change which spacecraft the console is flying, and the
+ * accent says so at a glance. FlatSat keeps the brass of the logo. */
+:root[data-platform="pwncube"] {
+  --accent: #4FD9A4;
+  --accent-ink: #042018;
+  --accent-dim: rgba(79, 217, 164, 0.12);
+}
+
+/* Christmas Edition 2026.
+ * Chrome and decoration only. --ok / --warn / --bad are deliberately absent
+ * from this block: see the rule at the top of the file. */
+:root[data-theme="xmas"] {
+  --bg: #090C10;
+  --panel: #141A1E;
+  --panel-raised: #1B2327;
+  --panel-sunken: #070A0C;
+  --line: #243036;
+  --line-strong: #33434B;
+  --accent-dim: rgba(201, 164, 76, 0.14);
+
+  --deco-1: #C0303C;   /* garland red  -- non-text, decorative only */
+  --deco-2: #2E7D4F;   /* pine green   -- non-text, decorative only */
+  --deco-stripe: repeating-linear-gradient(
+      90deg,
+      var(--deco-1) 0 14px,
+      var(--accent) 14px 28px,
+      var(--deco-2) 28px 42px);
+  --sky: #E8F2FF;      /* snow reads colder than starlight */
+}
+
+/* The seasonal stripe: the whole festive signal in one rule. Any surface can
+ * opt in; nothing is forced to. */
+.deco-stripe {
+  height: 2px;
+  background: var(--deco-stripe);
+  background-color: var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deco-stripe { background-image: none; }
+}
